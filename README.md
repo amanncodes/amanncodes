@@ -8,6 +8,6 @@
 
 <p><img align="top" src="assets/episodes-head.svg" width="100%" alt="Episodes"><br><a href="https://github.com/amanncodes/AI-Therapist"><img align="top" src="assets/episode-1.svg" width="100%" alt="S1:E1 AI-Therapist, 2 stars."></a><br><a href="https://github.com/amanncodes/Data-Analysis"><img align="top" src="assets/episode-2.svg" width="100%" alt="S1:E2 Data-Analysis, 0 stars."></a><br><a href="https://github.com/amanncodes/Double-Pendulum"><img align="top" src="assets/episode-3.svg" width="100%" alt="S1:E3 Double-Pendulum, 0 stars. This is a simple way to understand an amusing phenomenon of Physics - Double Pendulum"></a><br><a href="https://github.com/amanncodes/Resume-Raptor"><img align="top" src="assets/episode-4.svg" width="100%" alt="S1:E4 Resume-Raptor, 1 stars."></a><br><a href="https://github.com/amanncodes/BinAtlas"><img align="top" src="assets/episode-5.svg" width="100%" alt="S1:E5 BinAtlas, 1 stars."></a></p>
 
-<p><img src="assets/cast.svg" width="100%" alt="Cast: Jupyter Notebook 85%, Python 6%, HTML 3%, C 3%, C++ 2%, TypeScript <1%, JavaScript <1%, Roff <1%"></p>
+<p><img src="assets/cast.svg" width="100%" alt="Cast: Jupyter Notebook 84%, Python 6%, HTML 3%, C 3%, C++ 2%, TypeScript <1%, JavaScript <1%, CSS <1%"></p>
 
-<p><img src="assets/ratings.svg" width="100%" alt="Ratings: 261 contributions in the last year, current streak 3 days, longest streak 6 days, 8 stars, 43 repositories"></p>
+<p><img src="assets/ratings.svg" width="100%" alt="Ratings: 262 contributions in the last year, current streak 3 days, longest streak 6 days, 8 stars, 43 repositories"></p>
