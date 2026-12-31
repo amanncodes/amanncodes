@@ -10,4 +10,4 @@
 
 <p><img src="assets/cast.svg" width="100%" alt="Cast: Jupyter Notebook 84%, Python 6%, HTML 3%, C 3%, C++ 2%, TypeScript <1%, JavaScript <1%, CSS <1%"></p>
 
-<p><img src="assets/ratings.svg" width="100%" alt="Ratings: 1158 contributions in the last year, current streak 10 days, longest streak 11 days, 8 stars, 43 repositories"></p>
+<p><img src="assets/ratings.svg" width="100%" alt="Ratings: 1161 contributions in the last year, current streak 10 days, longest streak 11 days, 8 stars, 43 repositories"></p>
