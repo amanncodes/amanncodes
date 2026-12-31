@@ -58,6 +58,8 @@ def live():
         for k, v in get(r["languages_url"]).items():
             langs[k] = langs.get(k, 0) + v
     query = ('{user(login:"%s"){createdAt '
+             'repositories(ownerAffiliations:OWNER,privacy:PUBLIC){totalCount}'
+             'starredRepositories{totalCount}'
              'pinnedItems(first:6,types:REPOSITORY){nodes{... on Repository{'
              'name url description stargazerCount}}}'
              'contributionsCollection{contributionCalendar{'
@@ -81,7 +83,9 @@ def live():
     top = sorted(repos, key=lambda r: (r["stargazers_count"], r["pushed_at"]), reverse=True)[:4]
     pinned = [{"name": p["name"], "url": p["url"], "description": p["description"],
                "stars": p["stargazerCount"]} for p in user["pinnedItems"]["nodes"] if p]
-    return {"count": len(repos), "stars": sum(r["stargazers_count"] for r in repos),
+    # same numbers as the Repositories and Stars tabs on the profile
+    return {"count": user["repositories"]["totalCount"],
+            "stars": user["starredRepositories"]["totalCount"],
             "since": int(user["createdAt"][:4]), "languages": langs,
             "recent": [slim(r) for r in recent], "top": [slim(r) for r in top],
             "pinned": pinned or [slim(r) for r in top],
