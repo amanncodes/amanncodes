@@ -181,6 +181,43 @@ def cat_clip():
             f"<image href='data:image/jpeg;base64,{SPRITE}' width='416' height='{320 * FRAMES}' "
             f"style='animation:cat {total:.2f}s step-end infinite'/></svg>")
 
+BELL = (725, 371)   # where her bell sits on the banner
+STRIKE = 22         # cat frame on which she rings it
+
+def intro():
+    """Plays once per page load: the banner is under night clouds until the bell's
+    wave clears them. The resting state is uncovered, so reduced motion skips it."""
+    ring, wipe = REST + STRIKE / FPS, 1.6
+    x, y = BELL
+    clouds = "".join(
+        f"<ellipse cx='{cx}' cy='{cy}' rx='{rx}' ry='{ry}' fill='url(#puff)'/>"
+        for cx, cy, rx, ry in ((90, 90, 270, 130), (380, 40, 300, 110), (210, 270, 330, 150),
+                               (60, 450, 280, 140), (450, 420, 300, 130), (520, 190, 200, 120),
+                               (900, 40, 240, 100), (930, 490, 260, 120), (660, 520, 260, 90)))
+    grow = f"animation:wave {wipe}s cubic-bezier(.45,0,.7,1) {ring:.2f}s backwards"
+    return (
+        f"<style>@keyframes cover{{from,to{{opacity:1}}}}@keyframes wave{{from{{transform:scale(0)}}}}"
+        "@keyframes ripple{from{transform:scale(0);opacity:1}70%{opacity:.8}to{transform:scale(1);opacity:0}}"
+        "@keyframes drift{to{transform:translateX(46px)}}</style>"
+        "<radialGradient id='puff'><stop offset='0' stop-color='#3b3f49' stop-opacity='.95'/>"
+        "<stop offset='.6' stop-color='#22252c' stop-opacity='.7'/>"
+        "<stop offset='1' stop-color='#22252c' stop-opacity='0'/></radialGradient>"
+        # soft window that keeps the cat visible, so the ring can be seen
+        "<radialGradient id='peek'><stop offset='.45' stop-color='#000' stop-opacity='.88'/>"
+        "<stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient>"
+        "<radialGradient id='hole'><stop offset='.86' stop-color='#000'/>"
+        "<stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient>"
+        "<mask id='veil' maskUnits='userSpaceOnUse' x='0' y='0' width='960' height='520'>"
+        "<rect width='960' height='520' fill='#fff'/>"
+        "<ellipse cx='722' cy='300' rx='210' ry='250' fill='url(#peek)'/>"
+        f"<g transform='translate({x} {y})'><circle r='1000' fill='url(#hole)' style='{grow}'/></g></mask>"
+        f"<g style='opacity:0;animation:cover {ring + wipe:.2f}s linear'><g mask='url(#veil)'>"
+        "<rect width='960' height='520' fill='#08090c'/>"
+        f"<g style='animation:drift {ring + wipe:.2f}s linear both'>{clouds}</g></g></g>"
+        f"<g transform='translate({x} {y})'><circle r='930' fill='none' stroke='#fff' stroke-width='3' "
+        f"vector-effect='non-scaling-stroke' style='opacity:0;animation:ripple {wipe}s "
+        f"cubic-bezier(.45,0,.7,1) {ring:.2f}s'/></g>")
+
 def banner(d):
     lang = max(d["languages"], key=d["languages"].get) if d["languages"] else "Code"
     season = TODAY.year - d["since"] + 1
@@ -241,7 +278,8 @@ def banner(d):
         "<circle cx='271' cy='417' r='10' fill='none' stroke='#fff' stroke-width='2'/>",
         text(271, 422, "i", 14, "#fff", weight=700, extra="text-anchor='middle'"),
         text(291, 423, "More info", 17, "#fff", weight=700),
-        "</g></g><rect x='.5' y='.5' width='959' height='519' rx='18' fill='none' stroke='#3a3c42'/>"]
+        "</g>", intro(),
+        "</g><rect x='.5' y='.5' width='959' height='519' rx='18' fill='none' stroke='#3a3c42'/>"]
     return svg(960, 520, "".join(body))
 
 def panel(h, top, bottom, dx=0):
