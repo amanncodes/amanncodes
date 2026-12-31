@@ -11,3 +11,5 @@
 <p><img src="assets/cast.svg" width="100%" alt="Cast: Jupyter Notebook 84%, Python 6%, HTML 3%, C 3%, C++ 2%, TypeScript <1%, JavaScript <1%, CSS <1%"></p>
 
 <p><img src="assets/ratings.svg" width="100%" alt="Ratings: 1196 contributions in the last year, current streak 10 days, longest streak 11 days, 8 stars, 45 repositories"></p>
+
+<p align="center"><img src="assets/viewers-head.svg" width="100%" alt="Who's watching"><br><img src="https://hits.sh/github.com/amanncodes/amanncodes.svg?style=for-the-badge&amp;label=VIEWERS&amp;color=e50914&amp;labelColor=141414" height="36" alt="Profile viewers"></p>

@@ -175,8 +175,9 @@ def title_lines(name, size, room):
     return lines
 
 # frames to show, leaving out the ones where she barely moves (0, 9-10, 18-20)
-PLAY = list(range(1, 9)) + list(range(11, 18)) + list(range(21, 27))
-CLIP_FPS, LOOP, WIPE = 14, 10.0, 1.35
+# frames 22-26 have a ring painted into them, so she holds frame 21 (paw on bell) instead
+PLAY = list(range(1, 9)) + list(range(11, 18)) + [21] * 6
+CLIP_FPS, LOOP, WIPE = 14, 10.0, 2.0
 
 def cat_clip():
     keys = "".join(f"{100 * i / CLIP_FPS / LOOP:.2f}%{{transform:translateY({-320 * f}px)}}"
@@ -188,58 +189,68 @@ def cat_clip():
             f"style='animation:cat {LOOP}s step-end infinite'/></svg>")
 
 BELL = (725, 371)   # where her bell sits on the banner
-STRIKE = 22         # cat frame on which she rings it
+STRIKE = 21         # cat frame on which she rings it
+
+def wobbly(rx, ry, phase):
+    """A closed, slightly uneven ellipse, so a ring looks inked by hand."""
+    pts = []
+    for k in range(48):
+        a = math.tau * k / 48
+        r = 1 + .035 * math.sin(5 * a + phase) + .02 * math.sin(9 * a - phase)
+        pts.append(f"{rx * r * math.cos(a):.1f} {ry * r * math.sin(a):.1f}")
+    return "M" + "L".join(pts) + "Z"
 
 def intro():
-    """The banner starts hidden under night clouds. When she rings the bell, a flat
-    shockwave like the one in her clip bursts out and uncovers everything behind it.
-    The resting state is uncovered, so reduced motion skips the whole effect."""
-    ring = PLAY.index(STRIKE) / CLIP_FPS
+    """Plays once per page load. The banner starts under dark night clouds; when she
+    rings the bell, a few hand-drawn rings and sparkles drift out and the clouds clear.
+    Nothing here repeats, and reduced motion skips it because the resting state is clear."""
+    ring = (PLAY.index(STRIKE) + 1) / CLIP_FPS
     x, y = BELL
     clouds = "".join(
         f"<ellipse cx='{cx}' cy='{cy}' rx='{rx}' ry='{ry}' fill='url(#puff)'/>"
         for cx, cy, rx, ry in ((90, 90, 270, 130), (380, 40, 300, 110), (210, 270, 330, 150),
                                (60, 450, 280, 140), (450, 420, 300, 130), (520, 190, 200, 120),
                                (900, 40, 240, 100), (930, 490, 260, 120), (660, 520, 260, 90)))
-    # starts as the thin ring round the bell, then opens up until it clears the corners
-    shape = ("0%{transform:scale(.02,.004)}30%{transform:scale(.22,.07)}"
-             "60%{transform:scale(.55,.38)}100%{transform:scale(1,1)}")
-    part = 100 * WIPE / LOOP
-    pulse = (f"0%{{transform:scale(.02,.004);opacity:1}}{.3 * part:.2f}%{{transform:scale(.22,.07);opacity:1}}"
-             f"{.6 * part:.2f}%{{transform:scale(.55,.38);opacity:.95}}"
-             f"{part:.2f}%{{transform:scale(1,1);opacity:.5}}{part + 2:.2f}%,100%{{transform:scale(1.1,1.1);opacity:0}}")
-    waves = ""
-    # wide glow, bright core, then two echoes following close behind
-    for width, color, strength, lag in ((46, "#bcd8ff", .28, 0), (20, "#e8f2ff", .55, 0), (7, "#fff", 1, 0),
-                                        (4, "#fff", .75, .12), (2, "#fff", .5, .24)):
-        waves += (f"<g transform='translate({x} {y})'><ellipse rx='1350' ry='800' fill='none' stroke='{color}' "
-                  f"stroke-width='{width}' stroke-opacity='{strength}' vector-effect='non-scaling-stroke' "
-                  f"style='opacity:0;animation:pulse {LOOP}s linear {ring + lag:.2f}s infinite'/></g>")
+    chime = ""
+    for n, (phase, thick) in enumerate(((0, 4), (2.1, 3), (4.2, 2.2))):
+        path = wobbly(250, 78, phase)
+        anim = f"opacity:0;animation:chime 1.7s cubic-bezier(.2,.6,.4,1) {ring + .24 * n:.2f}s 1 both"
+        chime += (f"<g style='{anim}'>"
+                  f"<path d='{path}' fill='none' stroke='#8fa6d6' stroke-opacity='.55' stroke-width='{thick + 3}' "
+                  "stroke-linejoin='round' vector-effect='non-scaling-stroke'/>"
+                  f"<path d='{path}' fill='none' stroke='#fff6dc' stroke-width='{thick}' stroke-linejoin='round' "
+                  "vector-effect='non-scaling-stroke'/></g>")
+    star = "M0-11Q2-2 11 0Q2 2 0 11Q-2 2-11 0Q-2-2 0-11Z"
+    for n, (dx, dy, size) in enumerate(((-108, -34, 1.1), (112, -46, .8), (138, 26, 1.0),
+                                        (-132, 30, .7), (58, -78, .65))):
+        chime += (f"<g transform='translate({dx} {dy}) scale({size})'><path d='{star}' fill='#ffe9a8' "
+                  "stroke='#c99a4a' stroke-width='1.2' style='opacity:0;transform-box:fill-box;"
+                  f"transform-origin:center;animation:twinkle 1s ease-out {ring + .15 + .13 * n:.2f}s 1 both'/></g>")
     return (
-        f"<style>@keyframes cover{{from,to{{opacity:1}}}}@keyframes wave{{{shape}}}@keyframes pulse{{{pulse}}}"
-        "@keyframes flash{0%{opacity:0;transform:scale(.2)}18%{opacity:1}100%{opacity:0;transform:scale(1.6)}}"
+        "<style>@keyframes cover{from,to{opacity:1}}"
+        "@keyframes wave{from{transform:scale(.02)}to{transform:scale(1)}}"
+        "@keyframes chime{0%{transform:scale(.08);opacity:0}12%{opacity:1}60%{opacity:.8}"
+        "100%{transform:scale(1.15);opacity:0}}"
+        "@keyframes twinkle{0%{opacity:0;transform:scale(.2)}45%{opacity:1;transform:scale(1.15)}"
+        "100%{opacity:0;transform:scale(.6) translateY(-12px)}}"
         "@keyframes drift{to{transform:translateX(46px)}}</style>"
-        "<radialGradient id='puff'><stop offset='0' stop-color='#3b3f49' stop-opacity='.95'/>"
-        "<stop offset='.6' stop-color='#22252c' stop-opacity='.7'/>"
-        "<stop offset='1' stop-color='#22252c' stop-opacity='0'/></radialGradient>"
+        "<radialGradient id='puff'><stop offset='0' stop-color='#4a4d55' stop-opacity='.9'/>"
+        "<stop offset='.6' stop-color='#26282e' stop-opacity='.7'/>"
+        "<stop offset='1' stop-color='#26282e' stop-opacity='0'/></radialGradient>"
         # soft window that keeps the cat visible while everything else is hidden
-        "<radialGradient id='peek'><stop offset='.45' stop-color='#000' stop-opacity='.88'/>"
+        "<radialGradient id='peek'><stop offset='.45' stop-color='#000' stop-opacity='.92'/>"
         "<stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient>"
-        "<radialGradient id='hole'><stop offset='.93' stop-color='#000'/>"
+        "<radialGradient id='hole'><stop offset='.7' stop-color='#000'/>"
         "<stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient>"
-        "<radialGradient id='burst'><stop offset='0' stop-color='#fff'/>"
-        "<stop offset='1' stop-color='#fff' stop-opacity='0'/></radialGradient>"
         "<mask id='veil' maskUnits='userSpaceOnUse' x='0' y='0' width='960' height='520'>"
         "<rect width='960' height='520' fill='#fff'/>"
         "<ellipse cx='722' cy='300' rx='210' ry='250' fill='url(#peek)'/>"
-        f"<g transform='translate({x} {y})'><ellipse rx='1350' ry='800' fill='url(#hole)' "
-        f"style='animation:wave {WIPE}s linear {ring:.2f}s both'/></g></mask>"
+        f"<g transform='translate({x} {y})'><ellipse rx='1500' ry='1000' fill='url(#hole)' "
+        f"style='animation:wave {WIPE}s cubic-bezier(.45,.05,.55,.95) {ring:.2f}s both'/></g></mask>"
         f"<g style='opacity:0;animation:cover {ring + WIPE:.2f}s linear'><g mask='url(#veil)'>"
-        "<rect width='960' height='520' fill='#08090c'/>"
+        "<rect width='960' height='520' fill='#0c0d10'/>"
         f"<g style='animation:drift {ring + WIPE:.2f}s linear both'>{clouds}</g></g></g>"
-        + waves
-        + f"<g transform='translate({x} {y})'><circle r='90' fill='url(#burst)' "
-          f"style='opacity:0;animation:flash .5s ease-out {ring:.2f}s'/></g>")
+        f"<g transform='translate({x} {y})'>{chime}</g>")
 
 def banner(d):
     lang = max(d["languages"], key=d["languages"].get) if d["languages"] else "Code"
@@ -611,6 +622,18 @@ def ratings(d):
     body.append(theatre(d))
     return frame(960, 660, "Ratings", "Updated hourly", "".join(body))
 
+# The count comes from hits.sh: an image stored in this repo cannot count its own views.
+VIEWS = (f"https://hits.sh/github.com/{USER}/{USER}.svg"
+         "?style=for-the-badge&amp;label=VIEWERS&amp;color=e50914&amp;labelColor=141414")
+
+def viewers(files):
+    files["assets/viewers-head.svg"] = svg(960, 64,
+        f"<rect x='1' y='1' width='958' height='62' rx='18' fill='{PANEL}' stroke='#fff' stroke-opacity='.05'/>"
+        + text(480, 44, "WHO'S WATCHING", 34, "#fff", "Bebas", extra="text-anchor='middle' letter-spacing='4'")
+        + f"<rect x='440' y='52' width='80' height='3' rx='1.5' fill='{RED}'/>")
+    return ('<p align="center"><img src="assets/viewers-head.svg" width="100%" alt="Who\'s watching">'
+            f'<br><img src="{VIEWS}" height="36" alt="Profile viewers"></p>')
+
 def build(d):
     files = {"assets/banner.svg": banner(d)}
     fresh = row(files, "recent", "Continue watching", "Most recently updated",
@@ -618,6 +641,7 @@ def build(d):
     best = row(files, "top", "Top on GitHub", "Ranked by stars", d["top"], TOP_ART, True)
     listing = episodes(files, d["pinned"])
     files["assets/cast.svg"] = cast_reel(d)
+    watching = viewers(files)
     files["assets/ratings.svg"] = ratings(d)
     contributions, current, longest = d["stats"]
     cast_alt = "Cast: " + ", ".join(f"{k} {percent(p)}" for k, p in shares(d)[:8])
@@ -637,6 +661,8 @@ def build(d):
 <p><img src="assets/cast.svg" width="100%" alt="{cast_alt}"></p>
 
 <p><img src="assets/ratings.svg" width="100%" alt="{ratings_alt}"></p>
+
+{watching}
 """
     os.makedirs("assets", exist_ok=True)
     for path, content in files.items():
