@@ -1,6 +1,6 @@
 """Builds README.md and assets/*.svg from live GitHub data. Standard library only.
 `python generate.py` runs live (needs GITHUB_TOKEN); `--seed` uses seed.json."""
-import base64, hashlib, json, math, os, sys, textwrap, urllib.request
+import base64, json, math, os, sys, textwrap, urllib.request
 from datetime import date, datetime, timedelta, timezone
 from html import escape
 
@@ -9,7 +9,7 @@ NAME = "AMANN"
 TOKEN = os.getenv("GITHUB_TOKEN", "")
 TODAY = datetime.now(timezone(timedelta(hours=5, minutes=30))).date()  # IST
 
-ORANGE, CREAM, MUTED, PANEL = "#ff8a3d", "#f7f1e3", "#9a9ea6", "#111418"
+RED, CREAM, MUTED, PANEL = "#e50914", "#ffffff", "#a3a3a3", "#141414"
 SANS = "Helvetica,Arial,sans-serif"
 
 # Bebas Neue (SIL OFL, see fonts/OFL.txt) is embedded so every visitor sees the same type.
@@ -22,20 +22,20 @@ MOTION = """<style>
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}
 @keyframes slide{from{opacity:0;transform:translateX(-26px)}}
 @keyframes sweep{0%,55%{transform:translateX(0)}85%,100%{transform:translateX(860px)}}
-@keyframes blink{0%,94%,98%,100%{opacity:0}95%,97%{opacity:1}}
 @keyframes shine{0%{transform:translateX(0)}14%,100%{transform:translateX(420px)}}
 @keyframes pulse{50%{opacity:.45}}
 @keyframes draw{0%{stroke-dashoffset:1}22%,100%{stroke-dashoffset:0}}
 @keyframes grow{0%{transform:scaleX(0)}22%,100%{transform:scaleX(1)}}
 @keyframes fade{0%,8%{opacity:0}26%,100%{opacity:1}}
 .in{animation:slide .9s ease-out both}
-.lid{opacity:0;animation:blink 5s infinite}
 .bar{transform-box:fill-box;transform-origin:left;animation:grow 12s ease-out infinite}
 .line{stroke-dasharray:1;animation:draw 12s ease-in-out infinite}
 .area{animation:fade 12s ease-out infinite}
 </style>"""
-# eyelid positions only fit this exact display picture
-BLINK_AVATAR = "2c0e71ae4edba022cedbd1a457ad0a4f12971e2b"
+# frames of the cat clip, stacked top to bottom in one JPEG
+with open("art/cat-sprite.jpg", "rb") as fh:
+    SPRITE = base64.b64encode(fh.read()).decode()
+FRAMES, FPS, REST = 27, 12, 3.0
 
 # advance widths for ASCII 32-126, per 1000 units
 WIDTHS = [160,210,336,412,400,589,417,188,276,276,422,400,188,270,188,389] + [400]*10 + [
@@ -83,10 +83,11 @@ def live():
              'starredRepositories{totalCount}'
              'pinnedItems(first:6,types:REPOSITORY){nodes{... on Repository{'
              'name url description stargazerCount}}}'
-             'contributionsCollection{contributionCalendar{'
+             'contributionsCollection{restrictedContributionsCount contributionCalendar{'
              'totalContributions weeks{contributionDays{date contributionCount}}}}}}' % USER)
     user = get("https://api.github.com/graphql", json.dumps({"query": query}).encode())["data"]["user"]
     cal = user["contributionsCollection"]["contributionCalendar"]
+    private = user["contributionsCollection"]["restrictedContributionsCount"]
     days = [d for w in cal["weeks"] for d in w["contributionDays"]]
     longest = run = 0
     for d in days:
@@ -111,7 +112,8 @@ def live():
             "recent": [slim(r) for r in recent], "top": [slim(r) for r in top],
             "pinned": pinned or [slim(r) for r in top],
             "stats": [cal["totalContributions"], current, longest],
-            "weeks": [sum(x["contributionCount"] for x in w["contributionDays"]) for w in cal["weeks"]],
+            "private": private,
+            "days": [[x["contributionCount"] for x in w["contributionDays"]] for w in cal["weeks"]],
             "avatar": f"data:{mime};base64,{base64.b64encode(img).decode()}"}
 
 # ---------------------------------------------------------------- drawing
@@ -153,6 +155,15 @@ def title_lines(name, size, room):
         lines[-1] = line + "..."
     return lines
 
+def cat_clip():
+    total = REST + FRAMES / FPS
+    keys = "0%{transform:translateY(0)}" + "".join(
+        f"{100 * (REST + i / FPS) / total:.2f}%{{transform:translateY({-320 * i}px)}}" for i in range(1, FRAMES))
+    return (f"<style>@keyframes cat{{{keys}}}</style>"
+            "<svg x='418' y='57' width='602' height='463' viewBox='0 0 416 320'>"
+            f"<image href='data:image/jpeg;base64,{SPRITE}' width='416' height='{320 * FRAMES}' "
+            f"style='animation:cat {total:.2f}s step-end infinite'/></svg>")
+
 def banner(d):
     lang = max(d["languages"], key=d["languages"].get) if d["languages"] else "Code"
     season = TODAY.year - d["since"] + 1
@@ -170,19 +181,9 @@ def banner(d):
         "<stop offset='1' stop-color='#a04a2c' stop-opacity='0'/></radialGradient>"
         "<linearGradient id='in'><stop offset='0' stop-color='#000'/>"
         "<stop offset='.24' stop-color='#fff'/></linearGradient>"
-        "<mask id='soft'><rect x='430' y='30' width='530' height='530' fill='url(#in)'/></mask></defs>",
-        "<g clip-path='url(#card)'><rect width='960' height='520' fill='#d6dde6'/>"]
-    if d.get("avatar"):
-        body.append(f"<image href='{d['avatar']}' x='430' y='30' width='530' height='530' "
-                    "mask='url(#soft)' preserveAspectRatio='xMidYMid slice'/>")
-    if d.get("avatar") and hashlib.sha1(
-            base64.b64decode(d["avatar"].split(",", 1)[1])).hexdigest() == BLINK_AVATAR:
-        body.append(
-            "<svg x='430' y='30' width='530' height='530' viewBox='0 0 460 460'><g class='lid'>"
-            "<path fill='#201f24' d='M153 193Q184 190 215 193Q204 216 186 216Q167 214 153 193Z'/>"
-            "<path fill='#201f24' d='M259 193Q289 190 320 192Q308 215 290 215Q270 214 259 193Z'/>"
-            "<path fill='none' stroke='#08070a' stroke-width='2.5' stroke-linecap='round' "
-            "d='M156 198Q185 213 212 197M262 197Q290 212 317 196'/></g></svg>")
+        "</defs>",
+        "<g clip-path='url(#card)'><rect width='960' height='520' fill='#d9dde5'/>"]
+    body.append(cat_clip())
     body += [
         "<rect width='960' height='520' fill='url(#fade)'/>"
         "<rect width='960' height='520' fill='url(#sink)'/>"
@@ -199,19 +200,19 @@ def banner(d):
         "<tspan fill='#6b6f76'> / </tspan>README.md</text>",
         # title block
         "<g class='in'>"
-        f"<path d='M50 122l13 8-13 8z' fill='{ORANGE}'/>",
-        text(72, 136, "NOW STREAMING", 15, ORANGE, weight=700, extra="letter-spacing='5'"),
+        f"<path d='M50 122l13 8-13 8z' fill='{RED}'/>",
+        text(72, 136, "NOW STREAMING", 15, RED, weight=700, extra="letter-spacing='5'"),
         "</g><g class='in' style='animation-delay:.2s'>",
         text(44, 310, NAME, 196, CREAM, "Bebas"),
         f"<clipPath id='name'>{text(44, 310, NAME, 196, CREAM, 'Bebas')}</clipPath>"
         "<linearGradient id='beam'><stop stop-color='#fff' stop-opacity='0'/>"
-        f"<stop offset='.5' stop-color='{ORANGE}' stop-opacity='.9'/>"
+        f"<stop offset='.5' stop-color='{RED}' stop-opacity='.9'/>"
         "<stop offset='1' stop-color='#fff' stop-opacity='0'/></linearGradient>"
         "<g clip-path='url(#name)'><rect x='-260' y='140' width='200' height='190' fill='url(#beam)' "
         "style='animation:sweep 6s ease-in-out infinite'/></g>"
         "</g><g class='in' style='animation-delay:.45s'>",
-        f"<rect x='50' y='338' width='98' height='28' rx='5' fill='none' stroke='{ORANGE}' stroke-width='1.5'/>",
-        text(99, 357, f"Season {season}", 15, ORANGE, weight=700, extra="text-anchor='middle'"),
+        f"<rect x='50' y='338' width='98' height='28' rx='5' fill='none' stroke='{RED}' stroke-width='1.5'/>",
+        text(99, 357, f"Season {season}", 15, RED, weight=700, extra="text-anchor='middle'"),
         text(162, 357, f"{d['count']} repositories   {lang}   \u2605 {d['stars']}", 15, "#d8d4cc",
              extra="xml:space='preserve'"),
         "</g><g class='in' style='animation-delay:.65s'>",
@@ -257,32 +258,58 @@ def decoration(kind):
     return "".join(f"<circle cx='{x}' cy='{y}' r='{r}' fill='#c4b5fd' opacity='.16'/>"
                    for x, y, r in ((170, 40, 58), (138, 68, 38), (192, 84, 30)))
 
-def card(i, r, art, caption, note, rank=None):
-    left = 20 + 234 * i - 240 * i  # card position inside its 240-wide slice
+def card(i, r, art, caption, note):
+    left = 20 + 236 * i - 240 * i  # card position inside its 240-wide slice
     c1, c2, kind = art
+    select = f"animation:pick 12s ease-in-out {i * 3}s infinite"
     body = [panel(236, False, True, -240 * i),
+            "<style>@keyframes pick{0%,27%,100%{transform:scale(1)}4%,22%{transform:scale(1.05)}}"
+            "@keyframes ring{0%,27%,100%{opacity:0}4%,22%{opacity:1}}</style>",
             f"<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop stop-color='{c1}'/>"
             f"<stop offset='1' stop-color='{c2}'/></linearGradient>"
             "<linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='.4' stop-opacity='0'/>"
-            "<stop offset='1' stop-opacity='.7'/></linearGradient>"
-            "<clipPath id='c'><rect width='218' height='150' rx='10'/></clipPath></defs>",
-            f"<g transform='translate({left} 0)'><g clip-path='url(#c)'>"
-            f"<rect width='218' height='150' fill='url(#g)'/>{decoration(kind)}"
-            "<rect width='218' height='150' fill='url(#s)'/>"
-            "<path d='M-90 0h38l-50 150h-38z' fill='#fff' opacity='.16' "
-            f"style='animation:shine 8s ease-in-out {i * 0.5}s infinite'/></g>"]
-    if rank:
-        body.append(text(208, 50, f"{rank:02d}", 56, "none", "Bebas",
-                         extra="text-anchor='end' stroke='#fff' stroke-width='1.6'"))
-    lines = title_lines(r["name"], 34, 190)
+            "<stop offset='1' stop-opacity='.75'/></linearGradient>"
+            "<clipPath id='c'><rect width='212' height='150' rx='5'/></clipPath></defs>",
+            f"<g transform='translate({left} 6)'><g style='transform-origin:106px 75px;{select}'>"
+            f"<g clip-path='url(#c)'><rect width='212' height='150' fill='url(#g)'/>{decoration(kind)}"
+            "<rect width='212' height='150' fill='url(#s)'/></g>"
+            f"<rect width='212' height='150' rx='5' fill='none' stroke='#fff' stroke-width='2' "
+            f"style='opacity:0;{select.replace('pick', 'ring')}'/>"]
+    lines = title_lines(r["name"], 34, 188)
     for n, line in enumerate(lines):
-        body.append(text(12, 138 - (len(lines) - 1 - n) * 33, line, 34, "#fff", "Bebas"))
-    if not rank:
-        body.append(f"<rect y='158' width='218' height='4' rx='2' fill='{ORANGE}'/>")
-    body.append(text(2, 184, caption, 13, "#d5d7db"))
-    body.append(text(2, 204, note if len(note) <= 32 else note[:30].rstrip() + "...", 12, MUTED))
+        body.append(text(11, 134 - (len(lines) - 1 - n) * 33, line, 34, "#fff", "Bebas"))
+    body.append(f"<rect x='10' y='141' width='192' height='3' fill='#666'/>"
+                f"<rect class='bar' x='10' y='141' width='192' height='3' fill='{RED}'/></g>")
+    body.append(text(2, 178, caption, 13, "#e5e5e5"))
+    body.append(text(2, 198, note if len(note) <= 32 else note[:30].rstrip() + "...", 12, MUTED))
     body.append("</g>")
     return svg(240, 236, "".join(body))
+
+def top_card(i, r, art):
+    """Top 10 style: a huge outlined numeral tucked behind a tall poster."""
+    c1, c2, kind = art
+    body = [panel(280, False, True, -240 * i),
+            text(70, 226, i + 1, 250, PANEL, "Bebas",
+                 extra="text-anchor='middle' stroke='#808080' stroke-width='5'"),
+            f"<defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop stop-color='{c1}'/>"
+            f"<stop offset='1' stop-color='{c2}'/></linearGradient>"
+            "<linearGradient id='s' x1='0' y1='0' x2='0' y2='1'><stop offset='.4' stop-opacity='0'/>"
+            "<stop offset='1' stop-opacity='.8'/></linearGradient>"
+            "<clipPath id='c'><rect width='134' height='220' rx='5'/></clipPath></defs>",
+            "<g transform='translate(94 6)'><g clip-path='url(#c)'>"
+            f"<rect width='134' height='220' fill='url(#g)'/><g transform='translate(-50 20)'>{decoration(kind)}</g>"
+            "<rect width='134' height='220' fill='url(#s)'/>"
+            "<path d='M-90 0h30l-60 220h-30z' fill='#fff' opacity='.16' "
+            f"style='animation:shine 8s ease-in-out {i * 0.5}s infinite'/></g>"]
+    words = r["name"].replace("-", " ").replace("_", " ").upper().split()[:3]
+    for n, word in enumerate(words):
+        size = min(32, 32 * 116 / max(width(word, 32), 1))
+        body.append(text(67, 206 - (len(words) - 1 - n) * 31, word, f"{size:.1f}", "#fff", "Bebas",
+                         extra="text-anchor='middle'"))
+    body.append("</g>")
+    body.append(text(161, 248, f"\u2605 {r['stars']} \u00b7 {r['language'] or 'Code'}", 13, "#e5e5e5",
+                     extra="text-anchor='middle'"))
+    return svg(240, 280, "".join(body))
 
 def updated(stamp):
     day = datetime.fromisoformat(stamp.replace("Z", "+00:00")).astimezone(
@@ -297,8 +324,8 @@ def row(files, prefix, title, subtitle, repos, art, ranked):
         caption = (f"\u2605 {r['stars']} \u00b7 {r['language'] or 'Code'}" if ranked
                    else f"S1:E{i + 1} \u00b7 {updated(r['pushed_at'])}")
         path = f"assets/{prefix}-{i + 1}.svg"
-        files[path] = card(i, r, art[i], caption, r["description"] or "No description yet",
-                           i + 1 if ranked else None)
+        files[path] = (top_card(i, r, art[i]) if ranked else
+                       card(i, r, art[i], caption, r["description"] or "No description yet"))
         cards.append(f'<a href="{r["url"]}"><img align="top" src="{path}" width="25%" '
                      f'alt="{escape(r["name"])}: {escape(caption)}"></a>')
     # no whitespace between images, so the slices join into one panel
@@ -323,7 +350,7 @@ def episode_row(i, r, total):
         f"<stop offset='1' stop-color='{c2}'/></linearGradient>",
         f"<g style='opacity:0;animation:on {timing}'>"
         "<rect x='10' y='4' width='940' height='96' rx='12' fill='#fff' opacity='.07'/>"
-        f"<rect x='10' y='4' width='4' height='96' rx='2' fill='{ORANGE}'/></g>",
+        f"<rect x='10' y='4' width='4' height='96' rx='2' fill='{RED}'/></g>",
         "<rect x='26' y='12' width='140' height='80' rx='9' fill='url(#g)'/>",
         text(38, 82, f"E{i + 1}", 28, "#fff", "Bebas"),
         "<circle cx='96' cy='50' r='20' fill='#000' opacity='.45'/><path d='M90 40l17 10-17 10z' fill='#fff'/>",
@@ -331,10 +358,10 @@ def episode_row(i, r, total):
         f"style='opacity:0;animation:on {timing}'/>",
         text(188, 40, title[0], 32, CREAM, "Bebas"),
         "".join(text(188, 62 + 18 * n, line, 14, MUTED) for n, line in enumerate(lines)),
-        text(930, 40, f"\u2605 {r['stars']}", 18, ORANGE, weight=700, extra="text-anchor='end'"),
+        text(930, 40, f"\u2605 {r['stars']}", 18, RED, weight=700, extra="text-anchor='end'"),
         f"<rect x='188' y='90' width='742' height='3' rx='1.5' fill='#fff' opacity='.1'/>"
         f"<g style='opacity:0;animation:on {timing}'><rect x='188' y='90' width='742' height='3' rx='1.5' "
-        f"fill='{ORANGE}' style='transform-box:fill-box;transform-origin:left;animation:fill {timing}'/></g>"]
+        f"fill='{RED}' style='transform-box:fill-box;transform-origin:left;animation:fill {timing}'/></g>"]
     return svg(960, 104, "".join(body))
 
 def episodes(files, repos):
@@ -361,40 +388,34 @@ def frame(w, h, title, subtitle, body):
                + text(938, 39, subtitle, 14, MUTED, extra="text-anchor='end'") + body)
 
 def cast_reel(d):
+    """A profile picker: one tile per language, highlighted in turn."""
     cast = shares(d)[:8]
     if not cast:
-        return frame(960, 260, "Cast", "No languages yet", "")
+        return frame(960, 230, "Cast", "No languages yet", "")
     marks = {"Jupyter Notebook": "Jy", "Python": "Py", "HTML": "</>", "C": "C", "C++": "C++",
              "TypeScript": "TS", "JavaScript": "JS", "CSS": "{ }"}
-    step, n = 156, len(cast)
-    span = step * n
-    cards = []
-    for copy in range(math.ceil(960 / span) + 1):
-        for i, (name, p) in enumerate(cast):
-            role = "Lead" if i == 0 else "Supporting" if p >= 2.5 else "Cameo"
-            c1, c2, _ = (TOP_ART + RECENT_ART)[i % 8]
-            size = min(24, 24 * 124 / max(width(name.upper(), 24), 1))
-            x = copy * span + i * step
-            cards.append(
-                f"<g transform='translate({x} 60)'><rect width='142' height='180' rx='12' fill='#1b1f25'/>"
-                f"<linearGradient id='c{copy}-{i}' x1='0' y1='0' x2='1' y2='1'><stop stop-color='{c1}'/>"
-                f"<stop offset='1' stop-color='{c2}'/></linearGradient>"
-                f"<circle cx='71' cy='60' r='44' fill='url(#c{copy}-{i})'/>"
-                + text(71, 72, marks.get(name, name[:2]), 36, "#fff", "Bebas", extra="text-anchor='middle'")
-                + text(71, 132, name.upper(), f"{size:.1f}", CREAM, "Bebas", extra="text-anchor='middle'")
-                + text(71, 153, role, 12, ORANGE, weight=700, extra="text-anchor='middle'")
-                + text(71, 170, f"{percent(p)} of code", 11, MUTED, extra="text-anchor='middle'")
-                + f"<rect x='1' y='1' width='140' height='178' rx='11' fill='none' stroke='{ORANGE}' "
-                  f"stroke-width='2' style='opacity:0;animation:spot {2 * n}s linear {2 * i}s infinite'/></g>")
+    colors = ["#e50914", "#0071eb", "#b7800f", "#2e8b57", "#8e44ad", "#c44569", "#16858f", "#5f5f5f"]
+    n, tile, gap = len(cast), 96, 18
+    x0 = (960 - n * tile - (n - 1) * gap) / 2
     share = 100 / n
-    style = (f"<style>@keyframes reel{{to{{transform:translateX(-{span}px)}}}}"
-             f"@keyframes spot{{0%,100%{{opacity:0}}3%,{share - 2:.1f}%{{opacity:1}}{share + 2:.1f}%{{opacity:0}}}}</style>")
-    return frame(960, 260, "Cast", "Languages by share of code",
-                 style + "<clipPath id='reel'><rect x='14' y='56' width='932' height='190'/></clipPath>"
-                 f"<g clip-path='url(#reel)'><g style='animation:reel {5 * n}s linear infinite'>"
-                 + "".join(cards) + "</g></g>")
+    body = [f"<style>@keyframes who{{0%,100%{{opacity:0}}3%,{share - 2:.1f}%{{opacity:1}}{share + 2:.1f}%{{opacity:0}}}}</style>"]
+    for i, (name, p) in enumerate(cast):
+        x = x0 + i * (tile + gap)
+        label = "Jupyter" if name == "Jupyter Notebook" else name
+        on = f"opacity:0;animation:who {2 * n}s linear {2 * i}s infinite"
+        body.append(
+            f"<g transform='translate({x:.1f} 68)'><g class='in' style='animation-delay:{i * .08:.2f}s'>"
+            f"<rect width='{tile}' height='{tile}' rx='6' fill='{colors[i]}'/>"
+            + text(48, 63, marks.get(name, name[:2]), 44, "#fff", "Bebas", extra="text-anchor='middle'")
+            + f"<rect x='-3' y='-3' width='{tile + 6}' height='{tile + 6}' rx='8' fill='none' stroke='#fff' "
+              f"stroke-width='3' style='{on}'/>"
+            + text(48, 122, label, 14, "#a3a3a3", extra="text-anchor='middle'")
+            + f"<g style='{on}'>" + text(48, 122, label, 14, "#fff", extra="text-anchor='middle'") + "</g>"
+            + text(48, 141, percent(p), 12, "#808080", extra="text-anchor='middle'")
+            + "</g></g>")
+    return frame(960, 230, "Cast", "Who's coding?", "".join(body))
 
-def odometer(cx, y, value, key):
+def odometer(cx, y, value, key, color=CREAM):
     """Digits that roll from 0 up to their value, like a counter."""
     digits, cell, adv = str(value), 72, 27
     x = cx - adv * len(digits) / 2 + adv / 2
@@ -402,48 +423,107 @@ def odometer(cx, y, value, key):
            f"<g clip-path='url(#{key})'>"]
     for i, ch in enumerate(digits):
         end = 10 + int(ch)
-        strip = "".join(text(x + adv * i, y - (end - k) * cell, k % 10, 64, CREAM, "Bebas",
+        strip = "".join(text(x + adv * i, y - (end - k) * cell, k % 10, 64, color, "Bebas",
                              extra="text-anchor='middle'") for k in range(end + 1))
         out.append(f"<style>@keyframes {key}{i}{{0%{{transform:translateY({end * cell}px)}}"
                    f"22%,100%{{transform:translateY(0)}}}}</style>"
                    f"<g style='animation:{key}{i} 12s cubic-bezier(.3,.6,.3,1) infinite'>{strip}</g>")
     return "".join(out) + "</g>"
 
+def theatre(d):
+    """A year as a cinema hall: one seat per day, lit by that day's contributions."""
+    weeks = d.get("days") or [[0]]
+    counts = [v for week in weeks for v in week]
+    peak, n = max(counts), len(weeks)
+    step = 916 / n
+    scope = "Public and private" if d.get("private") else "Contributions"
+    out = [text(22, 368, "Audience graph", 15, "#fff", weight=700),
+           text(938, 368, f"{scope}, last 12 months", 13, MUTED, extra="text-anchor='end'"),
+           "<style>@keyframes seat{0%{opacity:0}6%,100%{opacity:1}}"
+           "@keyframes beam{0%{transform:translateX(0)}30%,100%{transform:translateX(1120px)}}</style>",
+           # the screen
+           "<linearGradient id='glow' x1='0' y1='0' x2='0' y2='1'><stop stop-color='#fff' stop-opacity='.22'/>"
+           "<stop offset='1' stop-color='#fff' stop-opacity='0'/></linearGradient>"
+           "<path d='M180 400Q480 374 780 400L850 470H110Z' fill='url(#glow)'/>"
+           "<path d='M180 400Q480 374 780 400' fill='none' stroke='#fff' stroke-width='4' stroke-linecap='round'/>",
+           text(480, 424, f"NOW SHOWING: ACTIVE ON {sum(1 for v in counts if v)} OF {len(counts)} DAYS", 24, "#fff",
+                "Bebas", extra="text-anchor='middle' letter-spacing='2'")]
+    shades = ["#7c0a10", "#b80d15", "#e50914", "#ffb4b8"]
+    month = None
+    start = TODAY - timedelta(weeks=n - 1, days=(TODAY.weekday() + 1) % 7)
+    for i, week in enumerate(weeks):
+        x = 22 + step * i
+        curve = 34 * ((i - (n - 1) / 2) / max((n - 1) / 2, 1)) ** 2
+        seats = []
+        for day, v in enumerate(week):
+            y = 484 + 17 * day - curve
+            fill = shades[min(3, math.ceil(4 * v / peak) - 1)] if v else "#2e2e2e"
+            seats.append(f"<path d='M{x + 2:.1f} {y + 12:.1f}v-7q0-5 {(step - 4) / 2:.1f}-5t{(step - 4) / 2:.1f} 5v7z' "
+                         f"fill='{fill}'/>")
+        out.append(f"<g style='animation:seat 12s linear {i * .04:.2f}s infinite backwards'>{''.join(seats)}</g>")
+        first = start + timedelta(weeks=i)
+        if first.month != month:
+            if month is not None or (first + timedelta(weeks=2)).month == first.month:
+                out.append(text(f"{x + 2:.1f}", 616, f"{first:%b}", 11, MUTED))
+            month = first.month
+    # a projector beam that crosses the hall
+    out.append("<linearGradient id='ray'><stop stop-color='#fff' stop-opacity='0'/><stop offset='.5' stop-color='#fff' "
+               "stop-opacity='.16'/><stop offset='1' stop-color='#fff' stop-opacity='0'/></linearGradient>"
+               "<clipPath id='hall'><rect x='14' y='440' width='932' height='164'/></clipPath>"
+               "<g clip-path='url(#hall)'><rect x='-160' y='440' width='140' height='164' fill='url(#ray)' "
+               "style='animation:beam 8s ease-in-out infinite'/></g>")
+    out.append(text(22, 642, "Each seat is one day. Brighter seats mean more contributions.", 12, MUTED))
+    out.append(text(808, 642, "Less", 12, MUTED, extra="text-anchor='end'"))
+    for k, shade in enumerate(["#2e2e2e"] + shades):
+        out.append(f"<rect x='{818 + 16 * k}' y='632' width='12' height='12' rx='3' fill='{shade}'/>")
+    out.append(text(938, 642, "More", 12, MUTED, extra="text-anchor='end'"))
+    return "".join(out)
+
 def ratings(d):
     contributions, current, longest = d["stats"]
-    items = [(contributions, "Contributions (last year)"), (current, "Current streak (days)"),
-             (longest, "Longest streak (days)"), (d["stars"], "Stars"), (d["count"], "Repositories")]
-    body = []
-    for i, (value, label) in enumerate(items):
-        cx = 96 + 192 * i
-        if i in (1, 2):
-            part = 1 if i == 2 else current / longest if longest else 0
-            body.append(f"<circle cx='{cx}' cy='116' r='52' fill='none' stroke='#fff' stroke-opacity='.1' stroke-width='6'/>")
-            if part:
-                body.append(f"<style>@keyframes arc{i}{{0%{{stroke-dashoffset:{part:.3f}}}22%,100%{{stroke-dashoffset:0}}}}</style>"
-                            f"<g transform='rotate(-90 {cx} 116)'><circle cx='{cx}' cy='116' r='52' fill='none' "
-                            f"stroke='{ORANGE}' stroke-width='6' pathLength='1' style='stroke-dasharray:{part:.3f} 2;"
-                            f"animation:arc{i} 12s ease-in-out infinite'/></g>")
-        body.append(odometer(cx, 139, value, f"n{i}"))
-        body.append(text(cx, 196, label, 13, MUTED, extra="text-anchor='middle'"))
-    body.append(text(22, 244, "Top languages", 15, "#fff", weight=700))
+    items = [(contributions, "Contributions", "#7a0b12"), (current, "Day streak", "#5a1a4a"),
+             (longest, "Best streak, days", "#1b2f5e"), (d["stars"], "Stars", "#5e3a0c"),
+             (d["count"], "Repositories", "#0f4a44")]
+    body = ["<style>@keyframes tile{0%,100%{opacity:0}3%,18%{opacity:.9}22%{opacity:0}}</style>"]
+    for i, (value, label, tint) in enumerate(items):
+        x = 26 + 184 * i
+        body.append(
+            f"<linearGradient id='t{i}' x1='0' y1='0' x2='1' y2='1'><stop stop-color='{tint}'/>"
+            "<stop offset='1' stop-color='#0b0b0b'/></linearGradient>"
+            f"<rect x='{x}' y='62' width='172' height='116' rx='6' fill='url(#t{i})'/>"
+            + odometer(x + 86, 133, value, f"n{i}")
+            + text(x + 12, 164, label, 12, "#e5e5e5", weight=700)
+            + f"<rect x='{x}' y='62' width='172' height='116' rx='6' fill='none' stroke='#fff' stroke-width='2' "
+              f"style='opacity:0;animation:tile 10s linear {2 * i}s infinite'/>")
+
+    # top languages as the chapters on a video player's timeline, one colour each
     top = shares(d)[:5]
+    hues = ["#e50914", "#ff9f1c", "#2ec4b6", "#3a86ff", "#b15cff"]
+    body.append(text(22, 222, "Top languages", 15, "#fff", weight=700)
+                + "<rect x='22' y='240' width='916' height='14' rx='4' fill='#4d4d4d'/>")
+    x, segments = 22.0, []
     for i, (name, p) in enumerate(top):
-        y = 268 + 28 * i
-        body.append(text(22, y + 9, name, 13, "#d5d7db")
-                    + f"<rect x='170' y='{y}' width='700' height='10' rx='5' fill='#fff' opacity='.08'/>"
-                    f"<rect class='bar' x='170' y='{y}' width='{max(7 * p, 4):.0f}' height='10' rx='5' fill='{ORANGE}'/>"
-                    + text(938, y + 9, percent(p), 13, MUTED, extra="text-anchor='end'"))
-    weeks = d.get("weeks") or [0, 0]
-    peak = max(weeks) or 1
-    pts = [(22 + 916 * i / max(len(weeks) - 1, 1), 530 - 90 * v / peak) for i, v in enumerate(weeks)]
-    line = "M" + "L".join(f"{x:.1f} {y:.1f}" for x, y in pts)
-    body.append(text(22, 428, "Audience graph", 15, "#fff", weight=700)
-                + text(938, 428, "Weekly contributions, last 12 months", 13, MUTED, extra="text-anchor='end'")
-                + f"<path class='area' d='{line}L938 530L22 530Z' fill='{ORANGE}' fill-opacity='.18'/>"
-                f"<path class='line' d='{line}' pathLength='1' fill='none' stroke='{ORANGE}' "
-                "stroke-width='2.5' stroke-linejoin='round'/>")
-    return frame(960, 552, "Ratings", "Live from GitHub", "".join(body))
+        w = 916 * p / 100
+        segments.append(f"<rect x='{x:.1f}' y='240' width='{max(w - 3, 2):.1f}' height='14' rx='2' fill='{hues[i]}'/>")
+        x += w
+    lead = 916 * top[0][1] / 100 if top else 0
+    body.append(f"<g class='bar'>{''.join(segments)}</g>"
+                "<style>@keyframes head{0%{transform:translateX(0)}22%,100%{transform:translateX(" + f"{lead:.1f}" + "px)}}</style>"
+                f"<g style='transform:translateX({lead:.1f}px);animation:head 12s ease-out infinite'>"
+                "<circle cx='22' cy='247' r='10' fill='#fff'/></g>")
+    for i, (name, p) in enumerate(top):
+        lx = 22 + 186 * i
+        body.append(f"<rect x='{lx}' y='269' width='12' height='12' rx='3' fill='{hues[i]}'/>"
+                    + text(lx + 19, 280, f"{name}  {percent(p)}", 13, "#d5d5d5", extra="xml:space='preserve'"))
+    # player controls
+    body.append("<g fill='#fff'><rect x='24' y='300' width='6' height='22'/><rect x='36' y='300' width='6' height='22'/>"
+                "<path d='M66 305h7l9-7v26l-9-7h-7z'/></g>"
+                "<path d='M88 304q7 7 0 14M94 299q11 12 0 24' fill='none' stroke='#fff' stroke-width='2.5'/>"
+                "<path d='M914 307v-9h9M938 307v-9h-9M914 315v9h9M938 315v9h-9' fill='none' stroke='#fff' stroke-width='2.5'/>"
+                + text(480, 316, "Now playing: " + (top[0][0] if top else "nothing yet"), 13, "#fff",
+                       extra="text-anchor='middle'"))
+    body.append(theatre(d))
+    return frame(960, 660, "Ratings", "Updated daily", "".join(body))
 
 def build(d):
     files = {"assets/banner.svg": banner(d)}
