@@ -283,8 +283,6 @@ def build(d):
 <a href="https://github.com/{USER}?tab=repositories"><img src="assets/banner.svg" width="100%" alt="{alt}"></a>
 </p>
 
-<p align="center">\u25b7 <a href="https://github.com/{USER}">GitHub</a></p>
-
 {fresh}
 
 {best}
