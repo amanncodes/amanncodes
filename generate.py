@@ -82,7 +82,7 @@ def live():
              'repositories(ownerAffiliations:OWNER,privacy:PUBLIC){totalCount}'
              'starredRepositories{totalCount}'
              'pinnedItems(first:6,types:REPOSITORY){nodes{... on Repository{'
-             'name url description stargazerCount}}}'
+             'name url description stargazerCount pushedAt}}}'
              'contributionsCollection{restrictedContributionsCount contributionCalendar{'
              'totalContributions weeks{contributionDays{date contributionCount}}}}}}' % USER)
     user = get("https://api.github.com/graphql", json.dumps({"query": query}).encode())["data"]["user"]
@@ -104,7 +104,9 @@ def live():
     recent = sorted(repos, key=lambda r: r["pushed_at"], reverse=True)[:4]
     top = sorted(repos, key=lambda r: (r["stargazers_count"], r["pushed_at"]), reverse=True)[:4]
     pinned = [{"name": p["name"], "url": p["url"], "description": p["description"],
-               "stars": p["stargazerCount"]} for p in user["pinnedItems"]["nodes"] if p]
+               "stars": p["stargazerCount"], "pushed_at": p["pushedAt"]}
+              for p in user["pinnedItems"]["nodes"] if p]
+    pinned.sort(key=lambda p: p["pushed_at"] or "", reverse=True)  # latest work first
     # same numbers as the Repositories and Stars tabs on the profile
     return {"count": user["repositories"]["totalCount"],
             "stars": user["starredRepositories"]["totalCount"],
@@ -172,51 +174,72 @@ def title_lines(name, size, room):
         lines[-1] = line + "..."
     return lines
 
+# frames to show, leaving out the ones where she barely moves (0, 9-10, 18-20)
+PLAY = list(range(1, 9)) + list(range(11, 18)) + list(range(21, 27))
+CLIP_FPS, LOOP, WIPE = 14, 10.0, 1.35
+
 def cat_clip():
-    total = REST + FRAMES / FPS
-    keys = "0%{transform:translateY(0)}" + "".join(
-        f"{100 * (REST + i / FPS) / total:.2f}%{{transform:translateY({-320 * i}px)}}" for i in range(1, FRAMES))
+    keys = "".join(f"{100 * i / CLIP_FPS / LOOP:.2f}%{{transform:translateY({-320 * f}px)}}"
+                   for i, f in enumerate(PLAY))
+    keys += f"{100 * len(PLAY) / CLIP_FPS / LOOP:.2f}%,100%{{transform:translateY(0)}}"
     return (f"<style>@keyframes cat{{{keys}}}</style>"
             "<svg x='418' y='57' width='602' height='463' viewBox='0 0 416 320'>"
             f"<image href='data:image/jpeg;base64,{SPRITE}' width='416' height='{320 * FRAMES}' "
-            f"style='animation:cat {total:.2f}s step-end infinite'/></svg>")
+            f"style='animation:cat {LOOP}s step-end infinite'/></svg>")
 
 BELL = (725, 371)   # where her bell sits on the banner
 STRIKE = 22         # cat frame on which she rings it
 
 def intro():
-    """Plays once per page load: the banner is under night clouds until the bell's
-    wave clears them. The resting state is uncovered, so reduced motion skips it."""
-    ring, wipe = REST + STRIKE / FPS, 1.6
+    """The banner starts hidden under night clouds. When she rings the bell, a flat
+    shockwave like the one in her clip bursts out and uncovers everything behind it.
+    The resting state is uncovered, so reduced motion skips the whole effect."""
+    ring = PLAY.index(STRIKE) / CLIP_FPS
     x, y = BELL
     clouds = "".join(
         f"<ellipse cx='{cx}' cy='{cy}' rx='{rx}' ry='{ry}' fill='url(#puff)'/>"
         for cx, cy, rx, ry in ((90, 90, 270, 130), (380, 40, 300, 110), (210, 270, 330, 150),
                                (60, 450, 280, 140), (450, 420, 300, 130), (520, 190, 200, 120),
                                (900, 40, 240, 100), (930, 490, 260, 120), (660, 520, 260, 90)))
-    grow = f"animation:wave {wipe}s cubic-bezier(.45,0,.7,1) {ring:.2f}s backwards"
+    # starts as the thin ring round the bell, then opens up until it clears the corners
+    shape = ("0%{transform:scale(.02,.004)}30%{transform:scale(.22,.07)}"
+             "60%{transform:scale(.55,.38)}100%{transform:scale(1,1)}")
+    part = 100 * WIPE / LOOP
+    pulse = (f"0%{{transform:scale(.02,.004);opacity:1}}{.3 * part:.2f}%{{transform:scale(.22,.07);opacity:1}}"
+             f"{.6 * part:.2f}%{{transform:scale(.55,.38);opacity:.95}}"
+             f"{part:.2f}%{{transform:scale(1,1);opacity:.5}}{part + 2:.2f}%,100%{{transform:scale(1.1,1.1);opacity:0}}")
+    waves = ""
+    # wide glow, bright core, then two echoes following close behind
+    for width, color, strength, lag in ((46, "#bcd8ff", .28, 0), (20, "#e8f2ff", .55, 0), (7, "#fff", 1, 0),
+                                        (4, "#fff", .75, .12), (2, "#fff", .5, .24)):
+        waves += (f"<g transform='translate({x} {y})'><ellipse rx='1350' ry='800' fill='none' stroke='{color}' "
+                  f"stroke-width='{width}' stroke-opacity='{strength}' vector-effect='non-scaling-stroke' "
+                  f"style='opacity:0;animation:pulse {LOOP}s linear {ring + lag:.2f}s infinite'/></g>")
     return (
-        f"<style>@keyframes cover{{from,to{{opacity:1}}}}@keyframes wave{{from{{transform:scale(0)}}}}"
-        "@keyframes ripple{from{transform:scale(0);opacity:1}70%{opacity:.8}to{transform:scale(1);opacity:0}}"
+        f"<style>@keyframes cover{{from,to{{opacity:1}}}}@keyframes wave{{{shape}}}@keyframes pulse{{{pulse}}}"
+        "@keyframes flash{0%{opacity:0;transform:scale(.2)}18%{opacity:1}100%{opacity:0;transform:scale(1.6)}}"
         "@keyframes drift{to{transform:translateX(46px)}}</style>"
         "<radialGradient id='puff'><stop offset='0' stop-color='#3b3f49' stop-opacity='.95'/>"
         "<stop offset='.6' stop-color='#22252c' stop-opacity='.7'/>"
         "<stop offset='1' stop-color='#22252c' stop-opacity='0'/></radialGradient>"
-        # soft window that keeps the cat visible, so the ring can be seen
+        # soft window that keeps the cat visible while everything else is hidden
         "<radialGradient id='peek'><stop offset='.45' stop-color='#000' stop-opacity='.88'/>"
         "<stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient>"
-        "<radialGradient id='hole'><stop offset='.86' stop-color='#000'/>"
+        "<radialGradient id='hole'><stop offset='.93' stop-color='#000'/>"
         "<stop offset='1' stop-color='#000' stop-opacity='0'/></radialGradient>"
+        "<radialGradient id='burst'><stop offset='0' stop-color='#fff'/>"
+        "<stop offset='1' stop-color='#fff' stop-opacity='0'/></radialGradient>"
         "<mask id='veil' maskUnits='userSpaceOnUse' x='0' y='0' width='960' height='520'>"
         "<rect width='960' height='520' fill='#fff'/>"
         "<ellipse cx='722' cy='300' rx='210' ry='250' fill='url(#peek)'/>"
-        f"<g transform='translate({x} {y})'><circle r='1000' fill='url(#hole)' style='{grow}'/></g></mask>"
-        f"<g style='opacity:0;animation:cover {ring + wipe:.2f}s linear'><g mask='url(#veil)'>"
+        f"<g transform='translate({x} {y})'><ellipse rx='1350' ry='800' fill='url(#hole)' "
+        f"style='animation:wave {WIPE}s linear {ring:.2f}s both'/></g></mask>"
+        f"<g style='opacity:0;animation:cover {ring + WIPE:.2f}s linear'><g mask='url(#veil)'>"
         "<rect width='960' height='520' fill='#08090c'/>"
-        f"<g style='animation:drift {ring + wipe:.2f}s linear both'>{clouds}</g></g></g>"
-        f"<g transform='translate({x} {y})'><circle r='930' fill='none' stroke='#fff' stroke-width='3' "
-        f"vector-effect='non-scaling-stroke' style='opacity:0;animation:ripple {wipe}s "
-        f"cubic-bezier(.45,0,.7,1) {ring:.2f}s'/></g>")
+        f"<g style='animation:drift {ring + WIPE:.2f}s linear both'>{clouds}</g></g></g>"
+        + waves
+        + f"<g transform='translate({x} {y})'><circle r='90' fill='url(#burst)' "
+          f"style='opacity:0;animation:flash .5s ease-out {ring:.2f}s'/></g>")
 
 def banner(d):
     lang = max(d["languages"], key=d["languages"].get) if d["languages"] else "Code"
@@ -446,32 +469,37 @@ def frame(w, h, title, subtitle, body):
                + text(938, 39, subtitle, 14, MUTED, extra="text-anchor='end'") + body)
 
 def cast_reel(d):
-    """A profile picker: one tile per language, highlighted in turn."""
+    """A moving row of profile tiles, one per language, highlighted in turn."""
     cast = shares(d)[:8]
     if not cast:
-        return frame(960, 230, "Cast", "No languages yet", "")
+        return frame(960, 230, "Cast", "", "")
     marks = {"Jupyter Notebook": "Jy", "Python": "Py", "HTML": "</>", "C": "C", "C++": "C++",
              "TypeScript": "TS", "JavaScript": "JS", "CSS": "{ }"}
     colors = ["#e50914", "#0071eb", "#b7800f", "#2e8b57", "#8e44ad", "#c44569", "#16858f", "#5f5f5f"]
-    n, tile, gap = len(cast), 96, 18
-    x0 = (960 - n * tile - (n - 1) * gap) / 2
+    n, tile, step = len(cast), 96, 124
+    span = n * step
     share = 100 / n
-    body = [f"<style>@keyframes who{{0%,100%{{opacity:0}}3%,{share - 2:.1f}%{{opacity:1}}{share + 2:.1f}%{{opacity:0}}}}</style>"]
-    for i, (name, p) in enumerate(cast):
-        x = x0 + i * (tile + gap)
-        label = "Jupyter" if name == "Jupyter Notebook" else name
-        on = f"opacity:0;animation:who {2 * n}s linear {2 * i}s infinite"
-        body.append(
-            f"<g transform='translate({x:.1f} 68)'><g class='in' style='animation-delay:{i * .08:.2f}s'>"
-            f"<rect width='{tile}' height='{tile}' rx='6' fill='{colors[i]}'/>"
-            + text(48, 63, marks.get(name, name[:2]), 44, "#fff", "Bebas", extra="text-anchor='middle'")
-            + f"<rect x='-3' y='-3' width='{tile + 6}' height='{tile + 6}' rx='8' fill='none' stroke='#fff' "
-              f"stroke-width='3' style='{on}'/>"
-            + text(48, 122, label, 14, "#a3a3a3", extra="text-anchor='middle'")
-            + f"<g style='{on}'>" + text(48, 122, label, 14, "#fff", extra="text-anchor='middle'") + "</g>"
-            + text(48, 141, percent(p), 12, "#808080", extra="text-anchor='middle'")
-            + "</g></g>")
-    return frame(960, 230, "Cast", "Who's coding?", "".join(body))
+    body = [f"<style>@keyframes who{{0%,100%{{opacity:0}}3%,{share - 2:.1f}%{{opacity:1}}{share + 2:.1f}%{{opacity:0}}}}"
+            f"@keyframes reel{{to{{transform:translateX(-{span}px)}}}}</style>"
+            "<clipPath id='strip'><rect x='14' y='60' width='932' height='160'/></clipPath>"
+            f"<g clip-path='url(#strip)'><g style='animation:reel {4 * n}s linear infinite'>"]
+    for copy in range(math.ceil(960 / span) + 1):
+        for i, (name, p) in enumerate(cast):
+            x = 22 + copy * span + i * step
+            label = "Jupyter" if name == "Jupyter Notebook" else name
+            on = f"opacity:0;animation:who {2 * n}s linear {2 * i}s infinite"
+            body.append(
+                f"<g transform='translate({x} 68)'>"
+                f"<rect width='{tile}' height='{tile}' rx='6' fill='{colors[i]}'/>"
+                + text(48, 63, marks.get(name, name[:2]), 44, "#fff", "Bebas", extra="text-anchor='middle'")
+                + f"<rect x='-3' y='-3' width='{tile + 6}' height='{tile + 6}' rx='8' fill='none' stroke='#fff' "
+                  f"stroke-width='3' style='{on}'/>"
+                + text(48, 122, label, 14, "#a3a3a3", extra="text-anchor='middle'")
+                + f"<g style='{on}'>" + text(48, 122, label, 14, "#fff", extra="text-anchor='middle'") + "</g>"
+                + text(48, 141, percent(p), 12, "#808080", extra="text-anchor='middle'")
+                + "</g>")
+    body.append("</g></g>")
+    return frame(960, 230, "Cast", "", "".join(body))
 
 def odometer(cx, y, value, key, color=CREAM):
     """Digits that roll from 0 up to their value, like a counter."""
@@ -578,14 +606,14 @@ def ratings(d):
                 "<path d='M66 305h7l9-7v26l-9-7h-7z'/></g>"
                 "<path d='M88 304q7 7 0 14M94 299q11 12 0 24' fill='none' stroke='#fff' stroke-width='2.5'/>"
                 "<path d='M914 307v-9h9M938 307v-9h-9M914 315v9h9M938 315v9h-9' fill='none' stroke='#fff' stroke-width='2.5'/>"
-                + text(480, 316, "Now playing: " + (top[0][0] if top else "nothing yet"), 13, "#fff",
+                + text(480, 316, "Now playing: " + (d["recent"][0]["name"][:60] if d["recent"] else "nothing yet"), 13, "#fff",
                        extra="text-anchor='middle'"))
     body.append(theatre(d))
-    return frame(960, 660, "Ratings", "Updated daily", "".join(body))
+    return frame(960, 660, "Ratings", "Updated hourly", "".join(body))
 
 def build(d):
     files = {"assets/banner.svg": banner(d)}
-    fresh = row(files, "recent", "Continue building", "Most recently updated",
+    fresh = row(files, "recent", "Continue watching", "Most recently updated",
                 d["recent"], RECENT_ART, False)
     best = row(files, "top", "Top on GitHub", "Ranked by stars", d["top"], TOP_ART, True)
     listing = episodes(files, d["pinned"])
