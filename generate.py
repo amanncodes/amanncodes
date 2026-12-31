@@ -118,6 +118,23 @@ def live():
 
 # ---------------------------------------------------------------- drawing
 
+# Screenshots or GIFs of the projects: art/previews/<repo-name>.gif (or .png .jpg .jpeg .webp)
+PREVIEWS = "art/previews"
+MIMES = {"gif": "image/gif", "png": "image/png", "jpg": "image/jpeg", "jpeg": "image/jpeg",
+         "webp": "image/webp"}
+
+def preview(name, w, h, x=0, y=0):
+    """The project's own picture, cropped to fill the box, or "" if there is none.
+    It is embedded, because an SVG shown as an image cannot load outside files."""
+    for f in sorted(os.listdir(PREVIEWS)) if os.path.isdir(PREVIEWS) else []:
+        stem, _, ext = f.rpartition(".")
+        if stem.lower() == name.lower() and ext.lower() in MIMES:
+            with open(f"{PREVIEWS}/{f}", "rb") as fh:
+                data = base64.b64encode(fh.read()).decode()
+            return (f"<image href='data:{MIMES[ext.lower()]};base64,{data}' x='{x}' y='{y}' "
+                    f"width='{w}' height='{h}' preserveAspectRatio='xMidYMid slice'/>")
+    return ""
+
 def svg(w, h, body):
     return (f"<svg xmlns='http://www.w3.org/2000/svg' width='{w}' height='{h}' "
             f"viewBox='0 0 {w} {h}'>{FONT_CSS}{MOTION}{body}</svg>")
@@ -271,7 +288,7 @@ def card(i, r, art, caption, note):
             "<stop offset='1' stop-opacity='.75'/></linearGradient>"
             "<clipPath id='c'><rect width='212' height='150' rx='5'/></clipPath></defs>",
             f"<g transform='translate({left} 6)'><g style='transform-origin:106px 75px;{select}'>"
-            f"<g clip-path='url(#c)'><rect width='212' height='150' fill='url(#g)'/>{decoration(kind)}"
+            f"<g clip-path='url(#c)'><rect width='212' height='150' fill='url(#g)'/>{preview(r['name'], 212, 150) or decoration(kind)}"
             "<rect width='212' height='150' fill='url(#s)'/></g>"
             f"<rect width='212' height='150' rx='5' fill='none' stroke='#fff' stroke-width='2' "
             f"style='opacity:0;{select.replace('pick', 'ring')}'/>"]
@@ -297,7 +314,8 @@ def top_card(i, r, art):
             "<stop offset='1' stop-opacity='.8'/></linearGradient>"
             "<clipPath id='c'><rect width='134' height='220' rx='5'/></clipPath></defs>",
             "<g transform='translate(94 6)'><g clip-path='url(#c)'>"
-            f"<rect width='134' height='220' fill='url(#g)'/><g transform='translate(-50 20)'>{decoration(kind)}</g>"
+            f"<rect width='134' height='220' fill='url(#g)'/>"
+            + (preview(r['name'], 134, 220) or f"<g transform='translate(-50 20)'>{decoration(kind)}</g>") +
             "<rect width='134' height='220' fill='url(#s)'/>"
             "<path d='M-90 0h30l-60 220h-30z' fill='#fff' opacity='.16' "
             f"style='animation:shine 8s ease-in-out {i * 0.5}s infinite'/></g>"]
@@ -352,6 +370,8 @@ def episode_row(i, r, total):
         "<rect x='10' y='4' width='940' height='96' rx='12' fill='#fff' opacity='.07'/>"
         f"<rect x='10' y='4' width='4' height='96' rx='2' fill='{RED}'/></g>",
         "<rect x='26' y='12' width='140' height='80' rx='9' fill='url(#g)'/>",
+        "<clipPath id='thumb'><rect x='26' y='12' width='140' height='80' rx='9'/></clipPath>"
+        f"<g clip-path='url(#thumb)'>{preview(r['name'], 140, 80, 26, 12)}</g>",
         text(38, 82, f"E{i + 1}", 28, "#fff", "Bebas"),
         "<circle cx='96' cy='50' r='20' fill='#000' opacity='.45'/><path d='M90 40l17 10-17 10z' fill='#fff'/>",
         f"<circle cx='96' cy='50' r='24' fill='none' stroke='#fff' stroke-width='2' "
