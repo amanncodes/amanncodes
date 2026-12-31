@@ -163,9 +163,6 @@ def banner(d):
     body += [
         f"<text x='138' y='34' font-family='{SANS}' font-size='16' fill='#e8e8ea'>{USER}"
         "<tspan fill='#6b6f76'> / </tspan>README.md</text>",
-        text(766, 34, "Preview", 15, "#ffffff", weight=700),
-        text(852, 34, "Code", 15, MUTED),
-        "".join(f"<circle cx='{x}' cy='29' r='2.5' fill='{MUTED}'/>" for x in (916, 925, 934)),
         # title block
         f"<path d='M50 122l13 8-13 8z' fill='{ORANGE}'/>",
         text(72, 136, "NOW STREAMING", 15, ORANGE, weight=700, extra="letter-spacing='5'"),
@@ -192,8 +189,11 @@ def panel(h, top, bottom, dx=0):
             "stroke='#fff' stroke-opacity='.05'/>")
 
 def header(title, subtitle):
-    return svg(960, 84, panel(84, True, False)
-               + text(22, 42, title, 24, "#fff", weight=700) + text(22, 67, subtitle, 14, MUTED))
+    # one text element, so the subtitle always follows straight after the title
+    return svg(960, 64, panel(64, True, False)
+               + f"<text x='22' y='42' font-family='{SANS}' font-size='24' font-weight='700' "
+               f"fill='#fff'>{escape(title)}<tspan dx='14' font-size='14' font-weight='400' "
+               f"fill='{MUTED}'>{escape(subtitle)}</tspan></text>")
 
 def decoration(kind):
     if kind == "stripes":
