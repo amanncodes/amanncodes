@@ -2,7 +2,7 @@
 <a href="https://github.com/amanncodes?tab=repositories"><img src="assets/banner.svg" width="100%" alt="AMANN, now streaming: 46 repositories, 8 stars"></a>
 </p>
 
-<p><img align="top" src="assets/recent-head.svg" width="100%" alt="Continue watching"><br><a href="https://github.com/amanncodes/soil-heat-pinn"><img align="top" src="assets/recent-1.svg" width="25%" alt="soil-heat-pinn: S1:E1 · updated today"></a><a href="https://github.com/amanncodes/lorenz-waterwheel"><img align="top" src="assets/recent-2.svg" width="25%" alt="lorenz-waterwheel: S1:E2 · updated today"></a><a href="https://github.com/amanncodes/fourier-epicycles-vs-siren"><img align="top" src="assets/recent-3.svg" width="25%" alt="fourier-epicycles-vs-siren: S1:E3 · updated today"></a><a href="https://github.com/amanncodes/Hand-Written-Equation-Solver"><img align="top" src="assets/recent-4.svg" width="25%" alt="Hand-Written-Equation-Solver: S1:E4 · updated today"></a></p>
+<p><img align="top" src="assets/recent-head.svg" width="100%" alt="Continue watching"><br><a href="https://github.com/amanncodes/soil-heat-pinn"><img align="top" src="assets/recent-1.svg" width="25%" alt="soil-heat-pinn: S1:E1 · updated yesterday"></a><a href="https://github.com/amanncodes/lorenz-waterwheel"><img align="top" src="assets/recent-2.svg" width="25%" alt="lorenz-waterwheel: S1:E2 · updated yesterday"></a><a href="https://github.com/amanncodes/fourier-epicycles-vs-siren"><img align="top" src="assets/recent-3.svg" width="25%" alt="fourier-epicycles-vs-siren: S1:E3 · updated yesterday"></a><a href="https://github.com/amanncodes/Hand-Written-Equation-Solver"><img align="top" src="assets/recent-4.svg" width="25%" alt="Hand-Written-Equation-Solver: S1:E4 · updated yesterday"></a></p>
 
 <p><img align="top" src="assets/top-head.svg" width="100%" alt="Top on GitHub"><br><a href="https://github.com/amanncodes/AI-Therapist"><img align="top" src="assets/top-1.svg" width="25%" alt="AI-Therapist: ★ 2 · HTML"></a><a href="https://github.com/amanncodes/BinAtlas"><img align="top" src="assets/top-2.svg" width="25%" alt="BinAtlas: ★ 1 · JavaScript"></a><a href="https://github.com/amanncodes/Resume-Raptor"><img align="top" src="assets/top-3.svg" width="25%" alt="Resume-Raptor: ★ 1 · C"></a><a href="https://github.com/amanncodes/MathViz"><img align="top" src="assets/top-4.svg" width="25%" alt="MathViz: ★ 1 · TypeScript"></a></p>
 
@@ -10,6 +10,6 @@
 
 <p><img src="assets/cast.svg" width="100%" alt="Cast: Jupyter Notebook 84%, Python 6%, HTML 3%, C 3%, C++ 2%, TypeScript <1%, JavaScript <1%, CSS <1%"></p>
 
-<p><img src="assets/ratings.svg" width="100%" alt="Ratings: 1236 contributions in the last year, current streak 10 days, longest streak 11 days, 8 stars, 46 repositories"></p>
+<p><img src="assets/ratings.svg" width="100%" alt="Ratings: 1237 contributions in the last year, current streak 10 days, longest streak 11 days, 8 stars, 46 repositories"></p>
 
 <p align="center"><img src="assets/viewers-head.svg" width="100%" alt="Who's watching"><br><img src="https://hits.sh/github.com/amanncodes/amanncodes.svg?style=for-the-badge&amp;label=VIEWERS&amp;color=e50914&amp;labelColor=141414" height="36" alt="Profile viewers"></p>
